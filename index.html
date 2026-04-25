@@ -1,0 +1,1948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuroRAG — Neural Search Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════════════
+   DESIGN SYSTEM
+══════════════════════════════════════════════════ */
+:root {
+  --bg0:      #050508;
+  --bg1:      #0a0a10;
+  --bg2:      #0f0f18;
+  --bg3:      #141422;
+  --border:   #1e1e32;
+  --border2:  #2a2a45;
+  --text:     #e2e4f0;
+  --muted:    #52527a;
+  --muted2:   #7070a0;
+
+  --cyan:     #00e5ff;
+  --violet:   #7c6bff;
+  --purple:   #b388ff;
+  --amber:    #ffb74d;
+  --green:    #4ade80;
+  --rose:     #f87171;
+  --teal:     #2dd4bf;
+
+  --cs-color:     #00e5ff;
+  --math-color:   #b388ff;
+  --food-color:   #ffb74d;
+  --sports-color: #4ade80;
+  --doc-color:    #2dd4bf;
+
+  --glow-violet: 0 0 30px rgba(124,107,255,0.35);
+  --glow-cyan:   0 0 30px rgba(0,229,255,0.35);
+  --glow-green:  0 0 30px rgba(74,222,128,0.3);
+
+  --radius: 10px;
+  --radius-sm: 6px;
+  --radius-lg: 16px;
+
+  --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+  --font-sans: 'Space Grotesk', system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg0);
+  color: var(--text);
+  font-family: var(--font-mono);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ══════════════════════════════════════════════════
+   NOISE TEXTURE OVERLAY
+══════════════════════════════════════════════════ */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.4;
+}
+
+/* ══════════════════════════════════════════════════
+   HEADER
+══════════════════════════════════════════════════ */
+header {
+  background: linear-gradient(180deg, #0c0c15 0%, var(--bg1) 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 0 20px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+header::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--violet) 30%, var(--cyan) 70%, transparent);
+  opacity: 0.5;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.logo-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--violet), var(--cyan));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex-shrink: 0;
+  box-shadow: var(--glow-violet);
+}
+
+.logo-text {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -0.3px;
+  background: linear-gradient(90deg, #fff 0%, var(--cyan) 60%, var(--violet) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.header-pills {
+  display: flex;
+  gap: 6px;
+  margin-left: 4px;
+}
+
+.pill {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  padding: 3px 9px;
+  border-radius: 20px;
+  border: 1px solid var(--border2);
+  color: var(--muted2);
+  text-transform: uppercase;
+  transition: all 0.2s;
+}
+
+.pill.active {
+  border-color: rgba(124,107,255,0.5);
+  color: var(--violet);
+  background: rgba(124,107,255,0.1);
+  box-shadow: 0 0 12px rgba(124,107,255,0.2);
+}
+
+.pill.ok {
+  border-color: rgba(74,222,128,0.4);
+  color: var(--green);
+  background: rgba(74,222,128,0.08);
+}
+
+.pill.err {
+  border-color: rgba(248,113,113,0.4);
+  color: var(--rose);
+  background: rgba(248,113,113,0.08);
+}
+
+.header-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#statsLabel {
+  font-size: 11px;
+  color: var(--muted);
+  letter-spacing: 0.5px;
+}
+
+/* ══════════════════════════════════════════════════
+   MAIN LAYOUT
+══════════════════════════════════════════════════ */
+.layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ══════════════════════════════════════════════════
+   LEFT PANEL
+══════════════════════════════════════════════════ */
+.left-panel {
+  width: 270px;
+  flex-shrink: 0;
+  background: var(--bg1);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.panel-section {
+  padding: 18px 16px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-section:last-child {
+  border-bottom: none;
+}
+
+.section-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ══════════════════════════════════════════════════
+   INPUTS & FORM ELEMENTS
+══════════════════════════════════════════════════ */
+input[type=text], select, textarea {
+  width: 100%;
+  background: var(--bg0);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+input[type=text]:focus, select:focus, textarea:focus {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px rgba(124,107,255,0.12);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 90px;
+  line-height: 1.6;
+}
+
+select option { background: var(--bg2); }
+
+input[type=range] {
+  width: 100%;
+  accent-color: var(--violet);
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  cursor: pointer;
+}
+
+/* ══════════════════════════════════════════════════
+   BUTTONS
+══════════════════════════════════════════════════ */
+button {
+  font-family: var(--font-mono);
+  cursor: pointer;
+  border: none;
+  outline: none;
+  transition: all 0.2s;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.btn-primary {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--violet) 0%, #5a4fd4 100%);
+  color: #fff;
+  letter-spacing: 0.5px;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.1) 0%, transparent 50%);
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 20px rgba(124,107,255,0.5);
+}
+
+.btn-primary:active:not(:disabled) { transform: translateY(0); }
+.btn-primary:disabled { opacity: 0.5; cursor: wait; }
+
+.btn-secondary {
+  width: 100%;
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--border);
+  border-color: var(--border2);
+}
+
+.btn-secondary:disabled { opacity: 0.5; cursor: wait; }
+
+.btn-green {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(74,222,128,0.1);
+  border: 1px solid rgba(74,222,128,0.3);
+  color: var(--green);
+}
+
+.btn-green:hover:not(:disabled) {
+  background: rgba(74,222,128,0.18);
+  box-shadow: 0 4px 16px rgba(74,222,128,0.2);
+  transform: translateY(-1px);
+}
+
+.btn-green:disabled { opacity: 0.5; cursor: wait; }
+
+/* ══════════════════════════════════════════════════
+   ALGO SELECTOR
+══════════════════════════════════════════════════ */
+.algo-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 5px;
+}
+
+.algo-btn {
+  padding: 8px 4px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg0);
+  color: var(--muted2);
+  font-size: 9px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.2s;
+  text-transform: uppercase;
+}
+
+.algo-btn.active {
+  border-color: rgba(124,107,255,0.6);
+  color: var(--violet);
+  background: rgba(124,107,255,0.1);
+  box-shadow: 0 0 12px rgba(124,107,255,0.15);
+}
+
+.algo-btn:hover:not(.active) {
+  border-color: var(--border2);
+  color: var(--text);
+}
+
+/* ══════════════════════════════════════════════════
+   LEGEND
+══════════════════════════════════════════════════ */
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.leg-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted2);
+}
+
+.leg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ══════════════════════════════════════════════════
+   CENTER — SCATTER CANVAS
+══════════════════════════════════════════════════ */
+.center-panel {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg0);
+}
+
+#scatter {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ══════════════════════════════════════════════════
+   RIGHT PANEL
+══════════════════════════════════════════════════ */
+.right-panel {
+  width: 380px;
+  flex-shrink: 0;
+  background: var(--bg1);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ══════════════════════════════════════════════════
+   TABS
+══════════════════════════════════════════════════ */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  background: var(--bg0);
+}
+
+.tab {
+  flex: 1;
+  padding: 13px 8px;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.tab:hover { color: var(--muted2); }
+
+.tab.active {
+  color: var(--cyan);
+  border-bottom-color: var(--cyan);
+  background: linear-gradient(180deg, transparent, rgba(0,229,255,0.04));
+}
+
+.tab-body {
+  flex: 1;
+  overflow-y: auto;
+  display: none;
+}
+
+.tab-body.active {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.tab-section {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tab-section:last-child { border-bottom: none; }
+
+/* ══════════════════════════════════════════════════
+   LATENCY DISPLAY
+══════════════════════════════════════════════════ */
+.latency-display {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 10px 0 4px;
+}
+
+.lat-num {
+  font-size: 36px;
+  font-weight: 700;
+  font-family: var(--font-sans);
+  color: var(--cyan);
+  text-shadow: 0 0 24px rgba(0,229,255,0.5);
+  line-height: 1;
+}
+
+.lat-unit {
+  font-size: 13px;
+  color: var(--muted2);
+}
+
+.lat-meta {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 2px;
+  letter-spacing: 1px;
+}
+
+/* ══════════════════════════════════════════════════
+   RESULT CARDS
+══════════════════════════════════════════════════ */
+.results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.result-card {
+  background: var(--bg0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  cursor: default;
+  transition: border-color 0.15s;
+  animation: slideIn 0.25s ease forwards;
+  opacity: 0;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.result-card:hover { border-color: var(--border2); }
+
+.result-rank {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.result-meta {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.result-footer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.result-cat {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  padding: 3px 9px;
+  border-radius: 12px;
+  text-transform: uppercase;
+}
+
+.result-dist {
+  font-size: 10px;
+  color: var(--muted);
+  margin-left: auto;
+}
+
+.del-btn {
+  background: rgba(248,113,113,0.1);
+  color: var(--rose);
+  border: 1px solid rgba(248,113,113,0.2);
+  border-radius: 4px;
+  font-size: 10px;
+  padding: 3px 8px;
+  font-family: var(--font-mono);
+  transition: all 0.2s;
+  width: auto;
+}
+
+.del-btn:hover {
+  background: rgba(248,113,113,0.2);
+  border-color: rgba(248,113,113,0.4);
+}
+
+/* ══════════════════════════════════════════════════
+   BENCHMARK BARS
+══════════════════════════════════════════════════ */
+.bench-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bench-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bench-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+}
+
+.bench-track {
+  height: 6px;
+  background: var(--bg0);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.bench-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* ══════════════════════════════════════════════════
+   HNSW LAYERS
+══════════════════════════════════════════════════ */
+.layers-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+}
+
+.layer-num {
+  width: 22px;
+  text-align: right;
+  color: var(--violet);
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.layer-track {
+  flex: 1;
+  height: 5px;
+  background: var(--bg0);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.layer-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--violet), var(--cyan));
+  border-radius: 3px;
+  transition: width 0.4s ease;
+}
+
+.layer-count {
+  font-size: 9px;
+  color: var(--muted);
+  text-align: right;
+  min-width: 80px;
+}
+
+/* ══════════════════════════════════════════════════
+   VECTOR CHART
+══════════════════════════════════════════════════ */
+#vecCanvas {
+  display: block;
+  width: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--bg0);
+}
+
+/* ══════════════════════════════════════════════════
+   DOCUMENTS
+══════════════════════════════════════════════════ */
+.status-card {
+  background: var(--bg0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.status-card.ok { border-color: rgba(74,222,128,0.25); }
+.status-card.err { border-color: rgba(248,113,113,0.25); }
+
+.doc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doc-card {
+  background: var(--bg0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  animation: slideIn 0.25s ease forwards;
+  opacity: 0;
+}
+
+.doc-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--teal);
+  margin-bottom: 4px;
+}
+
+.doc-preview {
+  font-size: 10px;
+  color: var(--muted2);
+  line-height: 1.6;
+  margin-bottom: 8px;
+}
+
+.doc-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.doc-words {
+  font-size: 9px;
+  color: var(--muted);
+}
+
+.insert-status {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 4px 0;
+}
+
+/* ══════════════════════════════════════════════════
+   RAG / CHAT
+══════════════════════════════════════════════════ */
+.chat-area {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.chat-q {
+  background: rgba(124,107,255,0.08);
+  border: 1px solid rgba(124,107,255,0.2);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.chat-a {
+  background: var(--bg0);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+}
+
+.chat-a-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.chat-model-tag {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--green);
+}
+
+.chat-text {
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+
+.chat-text.typing::after {
+  content: '▋';
+  animation: blink 1s step-end infinite;
+  color: var(--cyan);
+}
+
+@keyframes blink { 50% { opacity: 0; } }
+
+.ctx-area {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.ctx-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.ctx-chip {
+  display: inline-block;
+  font-size: 9px;
+  font-weight: 500;
+  padding: 3px 9px;
+  border-radius: 12px;
+  margin: 2px 3px 2px 0;
+  background: rgba(124,107,255,0.08);
+  border: 1px solid rgba(124,107,255,0.2);
+  color: var(--violet);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.ctx-chip:hover {
+  background: rgba(124,107,255,0.16);
+  border-color: rgba(124,107,255,0.4);
+}
+
+.ctx-expand {
+  display: none;
+  font-size: 10px;
+  color: var(--muted2);
+  line-height: 1.6;
+  margin-top: 8px;
+  padding: 10px;
+  background: var(--bg2);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+}
+
+.thinking {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted2);
+  padding: 4px 0;
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border);
+  border-top-color: var(--violet);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ══════════════════════════════════════════════════
+   ADD VECTOR FORM (inside left panel)
+══════════════════════════════════════════════════ */
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.form-row {
+  display: flex;
+  gap: 6px;
+}
+
+.form-row input { flex: 1; }
+.form-row select { width: 90px; flex-shrink: 0; }
+
+/* ══════════════════════════════════════════════════
+   TOOLTIP
+══════════════════════════════════════════════════ */
+#tooltip {
+  position: fixed;
+  display: none;
+  background: var(--bg2);
+  border: 1px solid var(--border2);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-size: 11px;
+  line-height: 1.5;
+  pointer-events: none;
+  max-width: 220px;
+  z-index: 1000;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+}
+
+/* ══════════════════════════════════════════════════
+   SCROLLBAR
+══════════════════════════════════════════════════ */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: var(--bg0); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+/* ══════════════════════════════════════════════════
+   EMPTY STATES
+══════════════════════════════════════════════════ */
+.empty {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 4px 0;
+  font-style: italic;
+}
+
+/* ══════════════════════════════════════════════════
+   K SLIDER DISPLAY
+══════════════════════════════════════════════════ */
+.slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slider-row input { flex: 1; }
+.slider-val {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--violet);
+  width: 20px;
+  text-align: right;
+  flex-shrink: 0;
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ HEADER ══════════════ -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">⬡</div>
+    <span class="logo-text">NeuroRAG</span>
+  </div>
+  <div class="header-pills">
+    <span class="pill active">HNSW</span>
+    <span class="pill">KD-Tree</span>
+    <span class="pill">Brute Force</span>
+    <span class="pill" id="ollamaPill">Ollama…</span>
+  </div>
+  <div class="header-right">
+    <span id="statsLabel" style="font-size:11px;color:var(--muted)">loading…</span>
+  </div>
+</header>
+
+<!-- ══════════════ LAYOUT ══════════════ -->
+<div class="layout">
+
+  <!-- ══ LEFT PANEL ══ -->
+  <div class="left-panel">
+
+    <!-- Search -->
+    <div class="panel-section">
+      <div class="section-label">Query</div>
+      <div class="form-group">
+        <input type="text" id="qInput" placeholder="binary tree, sushi, calculus…" />
+        <button class="btn-primary" onclick="runSearch()">⚡ Search</button>
+        <button class="btn-secondary" onclick="runBenchmark()">▶ Compare All Algorithms</button>
+      </div>
+    </div>
+
+    <!-- Algorithm -->
+    <div class="panel-section">
+      <div class="section-label">Algorithm</div>
+      <div class="algo-grid">
+        <div class="algo-btn active" data-algo="hnsw"       onclick="setAlgo(this)">HNSW</div>
+        <div class="algo-btn"        data-algo="kdtree"     onclick="setAlgo(this)">KD-Tree</div>
+        <div class="algo-btn"        data-algo="bruteforce" onclick="setAlgo(this)">Brute</div>
+      </div>
+    </div>
+
+    <!-- Metric -->
+    <div class="panel-section">
+      <div class="section-label">Distance Metric</div>
+      <select id="metric">
+        <option value="cosine">Cosine Similarity</option>
+        <option value="euclidean">Euclidean Distance</option>
+        <option value="manhattan">Manhattan Distance</option>
+      </select>
+    </div>
+
+    <!-- K slider -->
+    <div class="panel-section">
+      <div class="section-label">Top-K Results</div>
+      <div class="slider-row">
+        <input type="range" id="kSlider" min="1" max="10" value="5"
+          oninput="document.getElementById('kVal').textContent=this.value">
+        <span class="slider-val" id="kVal">5</span>
+      </div>
+    </div>
+
+    <!-- Add Vector -->
+    <div class="panel-section">
+      <div class="section-label">Add Demo Vector</div>
+      <div class="form-group">
+        <div class="form-row">
+          <input type="text" id="addMeta" placeholder="e.g. quicksort algo" />
+          <select id="addCat">
+            <option value="cs">CS</option>
+            <option value="math">Math</option>
+            <option value="food">Food</option>
+            <option value="sports">Sports</option>
+          </select>
+        </div>
+        <button class="btn-secondary" onclick="addVector()">+ Insert</button>
+      </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="panel-section">
+      <div class="section-label">Categories</div>
+      <div class="legend">
+        <div class="leg-row"><div class="leg-dot" style="background:var(--cs-color)"></div>Computer Science</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--math-color)"></div>Mathematics</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--food-color)"></div>Food & Cuisine</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--sports-color)"></div>Sports & Games</div>
+        <div class="leg-row"><div class="leg-dot" style="background:var(--doc-color)"></div>Your Documents</div>
+      </div>
+    </div>
+
+  </div><!-- end left-panel -->
+
+  <!-- ══ CENTER — CANVAS ══ -->
+  <div class="center-panel">
+    <canvas id="scatter"></canvas>
+  </div>
+
+  <!-- ══ RIGHT PANEL ══ -->
+  <div class="right-panel">
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('search', this)">Search</div>
+      <div class="tab" onclick="switchTab('docs', this)">Documents</div>
+      <div class="tab" onclick="switchTab('rag', this)">Ask AI</div>
+    </div>
+
+    <!-- ── TAB: SEARCH ── -->
+    <div class="tab-body active" id="tab-search">
+
+      <div class="tab-section">
+        <div class="section-label">Latency</div>
+        <div class="latency-display">
+          <span class="lat-num" id="latNum">—</span>
+          <span class="lat-unit" id="latUnit"></span>
+        </div>
+        <div class="lat-meta" id="latMeta">run a search to see timing</div>
+      </div>
+
+      <div class="tab-section">
+        <div class="section-label">Query Vector (16D)</div>
+        <canvas id="vecCanvas" height="76"></canvas>
+      </div>
+
+      <div class="tab-section" id="benchSection" style="display:none">
+        <div class="section-label">Algorithm Comparison</div>
+        <div class="bench-grid" id="benchBars"></div>
+      </div>
+
+      <div class="tab-section">
+        <div class="section-label">HNSW Graph Layers</div>
+        <div class="layers-list" id="layersList">
+          <div class="empty">loading…</div>
+        </div>
+      </div>
+
+      <div class="tab-section">
+        <div class="section-label">Results</div>
+        <div class="results-list" id="resultsList">
+          <div class="empty">search to see nearest neighbors</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── TAB: DOCUMENTS ── -->
+    <div class="tab-body" id="tab-docs">
+
+      <div class="tab-section">
+        <div class="section-label">Ollama Status</div>
+        <div class="status-card" id="ollamaStatus">Checking connection…</div>
+      </div>
+
+      <div class="tab-section">
+        <div class="section-label">Embed &amp; Insert Document</div>
+        <div class="form-group">
+          <input type="text" id="docTitle" placeholder="Document title / topic…" />
+          <textarea id="docText" placeholder="Paste notes, lecture content, or any text…&#10;&#10;Long text is auto-split into overlapping chunks. Each chunk gets a real 768D embedding via Ollama nomic-embed-text."></textarea>
+          <button class="btn-green" id="insertDocBtn" onclick="insertDocument()">⚡ Embed &amp; Insert</button>
+          <div class="insert-status" id="insertStatus"></div>
+        </div>
+      </div>
+
+      <div class="tab-section">
+        <div class="section-label">Stored Documents (<span id="docCount">0</span>)</div>
+        <div class="doc-list" id="docList">
+          <div class="empty">No documents yet — insert some above</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── TAB: ASK AI (RAG) ── -->
+    <div class="tab-body" id="tab-rag">
+
+      <div class="tab-section">
+        <div class="section-label">Ask a Question</div>
+        <div class="form-group">
+          <textarea id="ragQuestion" rows="3"
+            placeholder="What is dynamic programming?&#10;Explain HNSW graph construction.&#10;Summarize my notes about…"></textarea>
+          <div style="display:flex;gap:6px;align-items:center">
+            <select id="ragK" style="width:90px;flex-shrink:0">
+              <option value="2">Top 2</option>
+              <option value="3" selected>Top 3</option>
+              <option value="5">Top 5</option>
+            </select>
+            <button class="btn-green" id="askBtn" onclick="askAI()" style="flex:1">🤖 Ask AI</button>
+          </div>
+          <div style="font-size:10px;color:var(--muted)">Ctrl+Enter to submit · Uses your documents as context</div>
+        </div>
+      </div>
+
+      <div class="tab-section" style="flex:1;overflow-y:auto">
+        <div class="section-label">Conversation</div>
+        <div class="chat-area" id="chatHistory">
+          <div class="empty">Insert documents first, then ask questions about them</div>
+        </div>
+      </div>
+
+    </div>
+
+  </div><!-- end right-panel -->
+</div>
+
+<div id="tooltip"></div>
+
+<script>
+// ══════════════════════════════════════════════════
+//  CONFIG
+// ══════════════════════════════════════════════════
+const API  = 'http://localhost:8080';
+const DIMS = 16;
+
+const CAT_COLOR = {
+  cs:     '#00e5ff',
+  math:   '#b388ff',
+  food:   '#ffb74d',
+  sports: '#4ade80',
+  doc:    '#2dd4bf',
+};
+
+const DIM_COLOR = [
+  '#00e5ff','#00e5ff','#00e5ff','#00e5ff',
+  '#b388ff','#b388ff','#b388ff','#b388ff',
+  '#ffb74d','#ffb74d','#ffb74d','#ffb74d',
+  '#4ade80','#4ade80','#4ade80','#4ade80',
+];
+
+// ══════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════
+let allItems     = [];
+let pcaPoints    = [];
+let hitIds       = new Set();
+let queryPt      = null;
+let hoverItem    = null;
+let pulse        = 0;
+let selAlgo      = 'hnsw';
+let lastResults  = [];
+
+// ══════════════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════════════
+function switchTab(name, el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-body').forEach(b => b.classList.remove('active'));
+  if (el) el.classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  if (name === 'docs') { loadDocList(); checkOllamaStatus(); }
+}
+
+// ══════════════════════════════════════════════════
+//  TEXT → 16D EMBEDDING (keyword heuristic)
+// ══════════════════════════════════════════════════
+const KW = {
+  cs:     ['algorithm','data','tree','graph','array','linked','hash','stack','queue','sort','binary','dynamic','programming','recursion','complexity','pointer','node','search','insert','bfs','dfs','heap','trie','code','function','class','object'],
+  math:   ['calculus','matrix','probability','theorem','integral','derivative','linear','algebra','equation','function','prime','modular','combinatorics','permutation','eigenvalue','statistics','proof','vector','dimension','topology'],
+  food:   ['food','pizza','sushi','ramen','pasta','recipe','cook','eat','restaurant','dish','ingredient','flavor','spice','noodle','bread','croissant','taco','fish','rice','soup','salad','dessert','cheese','chocolate'],
+  sports: ['sport','basketball','football','tennis','chess','swim','game','play','score','team','athlete','competition','match','tournament','olympic','dribble','tackle','serve','run','goal','point','league'],
+};
+
+function textToEmbedding(text) {
+  const t = text.toLowerCase(), ws = t.split(/\s+/);
+  const s = { cs:0, math:0, food:0, sports:0 };
+  for (const w of ws)
+    for (const [cat, kws] of Object.entries(KW))
+      for (const kw of kws)
+        if (w.includes(kw) || kw.startsWith(w)) { s[cat] += 0.35; break; }
+
+  const mx = Math.max(...Object.values(s), 0.01);
+  const n  = v => Math.min(v / mx * 0.88, 0.94);
+  const j  = () => (Math.random() - 0.5) * 0.04;
+  const emb = new Array(16).fill(0.08);
+
+  const fill = (i, score) => {
+    if (score < 0.01) return;
+    const b = n(score);
+    emb[i]   = Math.max(0.05, b + j());
+    emb[i+1] = Math.max(0.05, b + j());
+    emb[i+2] = Math.max(0.05, b * 0.92 + j());
+    emb[i+3] = Math.max(0.05, b * 0.87 + j());
+  };
+
+  fill(0, s.cs); fill(4, s.math); fill(8, s.food); fill(12, s.sports);
+  return emb;
+}
+
+// ══════════════════════════════════════════════════
+//  PCA 2D
+// ══════════════════════════════════════════════════
+function pca2D(embs) {
+  const n = embs.length, d = embs[0].length;
+  if (n < 2) return embs.map(() => [0, 0]);
+
+  const mean = new Array(d).fill(0);
+  for (const e of embs) for (let i = 0; i < d; i++) mean[i] += e[i] / n;
+  const X = embs.map(e => e.map((v, i) => v - mean[i]));
+
+  function powerIter(X, excl) {
+    let v = new Array(d).fill(0).map(() => Math.random() - 0.5);
+    if (excl) {
+      let dot = v.reduce((s,vi,i) => s + vi*excl[i], 0);
+      v = v.map((vi,i) => vi - dot*excl[i]);
+    }
+    let nrm = Math.sqrt(v.reduce((s,vi) => s + vi*vi, 0));
+    v = v.map(vi => vi / nrm);
+    for (let it = 0; it < 200; it++) {
+      const Xv = X.map(xi => xi.reduce((s,xij,j) => s + xij*v[j], 0));
+      const nv = new Array(d).fill(0);
+      for (let k = 0; k < n; k++) for (let j = 0; j < d; j++) nv[j] += X[k][j]*Xv[k];
+      if (excl) {
+        let dot = nv.reduce((s,vi,i) => s + vi*excl[i], 0);
+        for (let i = 0; i < d; i++) nv[i] -= dot*excl[i];
+      }
+      nrm = Math.sqrt(nv.reduce((s,vi) => s + vi*vi, 0));
+      if (nrm < 1e-10) break;
+      const prev = v.slice(); v = nv.map(vi => vi / nrm);
+      if (v.reduce((s,vi,i) => s + (vi-prev[i])**2, 0) < 1e-12) break;
+    }
+    return v;
+  }
+
+  const pc1 = powerIter(X, null), pc2 = powerIter(X, pc1);
+  return X.map(x => [
+    x.reduce((s,v,i) => s + v*pc1[i], 0),
+    x.reduce((s,v,i) => s + v*pc2[i], 0)
+  ]);
+}
+
+// ══════════════════════════════════════════════════
+//  SCATTER CANVAS
+// ══════════════════════════════════════════════════
+const sc  = document.getElementById('scatter');
+const ctx = sc.getContext('2d');
+let bounds = { minX:-1, maxX:1, minY:-1, maxY:1 };
+
+function resize() {
+  const r = sc.parentElement.getBoundingClientRect();
+  sc.width  = r.width;
+  sc.height = r.height;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function worldToCanvas(wx, wy) {
+  const P=72, W=sc.width, H=sc.height;
+  const rx = bounds.maxX - bounds.minX || 1;
+  const ry = bounds.maxY - bounds.minY || 1;
+  return [
+    P + ((wx - bounds.minX) / rx) * (W - 2*P),
+    H - P - ((wy - bounds.minY) / ry) * (H - 2*P)
+  ];
+}
+
+function drawScatter() {
+  const W = sc.width, H = sc.height;
+  ctx.clearRect(0,0,W,H);
+
+  // Background gradient
+  const bg = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W,H)*0.7);
+  bg.addColorStop(0, '#0a0a14');
+  bg.addColorStop(1, '#050508');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0,0,W,H);
+
+  // Subtle grid
+  ctx.strokeStyle = 'rgba(30,30,50,0.8)';
+  ctx.lineWidth   = 1;
+  for (let i = 0; i <= 10; i++) {
+    const tx = 72 + (i/10)*(W-144);
+    const ty = 72 + (i/10)*(H-144);
+    ctx.beginPath(); ctx.moveTo(tx,72); ctx.lineTo(tx,H-72); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(72,ty); ctx.lineTo(W-72,ty); ctx.stroke();
+  }
+
+  // Axis labels
+  ctx.fillStyle = '#1e1e35';
+  ctx.font = '11px JetBrains Mono, monospace';
+  ctx.fillText('PC₁ →', W/2 - 30, H - 20);
+  ctx.save();
+  ctx.translate(20, H/2 + 40);
+  ctx.rotate(-Math.PI/2);
+  ctx.fillText('PC₂ →', 0, 0);
+  ctx.restore();
+
+  // Title
+  ctx.fillStyle = '#1e1e3a';
+  ctx.font = '12px JetBrains Mono, monospace';
+  ctx.fillText('2D PCA · Semantic Space Projection', 82, 28);
+
+  // Connection lines query → hits
+  if (queryPt && hitIds.size > 0) {
+    const [qx, qy] = worldToCanvas(queryPt.x, queryPt.y);
+    for (const pt of pcaPoints) {
+      if (!hitIds.has(pt.item.id)) continue;
+      const [px, py] = worldToCanvas(pt.x, pt.y);
+      ctx.strokeStyle = 'rgba(124,107,255,0.2)';
+      ctx.lineWidth   = 1;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.moveTo(qx, qy); ctx.lineTo(px, py); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  // Points
+  for (const pt of pcaPoints) {
+    const [cx, cy] = worldToCanvas(pt.x, pt.y);
+    const col   = CAT_COLOR[pt.item.category] || '#90a4ae';
+    const isHit = hitIds.has(pt.item.id);
+    const r     = isHit ? 10 : 7;
+
+    if (isHit) {
+      // Pulse ring
+      const pr = r + 8 + Math.sin(pulse) * 4;
+      ctx.beginPath(); ctx.arc(cx, cy, pr, 0, Math.PI*2);
+      ctx.strokeStyle = col + '60'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+
+    // Glow
+    const grd = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * 3.5);
+    grd.addColorStop(0, col + (isHit ? 'aa' : '66'));
+    grd.addColorStop(1, 'transparent');
+    ctx.beginPath(); ctx.arc(cx, cy, r * 3.5, 0, Math.PI*2);
+    ctx.fillStyle = grd; ctx.fill();
+
+    // Dot
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
+    ctx.fillStyle = col;
+    ctx.fill();
+
+    // Hover ring
+    if (hoverItem && hoverItem.id === pt.item.id) {
+      ctx.beginPath(); ctx.arc(cx, cy, r + 5, 0, Math.PI*2);
+      ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+  }
+
+  // Query star
+  if (queryPt) {
+    const [qx, qy] = worldToCanvas(queryPt.x, queryPt.y);
+    ctx.save();
+    ctx.translate(qx, qy);
+    ctx.shadowColor = '#fff'; ctx.shadowBlur = 20;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI / 5) - Math.PI/2;
+      const r2 = i % 2 === 0 ? 12 : 5;
+      if (i === 0) ctx.moveTo(Math.cos(a)*r2, Math.sin(a)*r2);
+      else         ctx.lineTo(Math.cos(a)*r2, Math.sin(a)*r2);
+    }
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff'; ctx.fill();
+    ctx.shadowBlur = 0; ctx.restore();
+    ctx.fillStyle = '#9090bb';
+    ctx.font = '10px JetBrains Mono, monospace';
+    ctx.fillText('query', qx + 16, qy + 4);
+  }
+
+  // Empty state
+  if (!pcaPoints.length) {
+    ctx.fillStyle = '#1a1a30';
+    ctx.font = '14px JetBrains Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('Connecting to NeuroRAG at localhost:8080…', W/2, H/2);
+    ctx.textAlign = 'left';
+  }
+
+  pulse += 0.04;
+  requestAnimationFrame(drawScatter);
+}
+
+// Tooltip on hover
+sc.addEventListener('mousemove', e => {
+  const rect = sc.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  hoverItem = null; let best = 20;
+
+  for (const pt of pcaPoints) {
+    const [cx, cy] = worldToCanvas(pt.x, pt.y);
+    const d = Math.hypot(mx - cx, my - cy);
+    if (d < best) { best = d; hoverItem = pt.item; }
+  }
+
+  const tip = document.getElementById('tooltip');
+  if (hoverItem) {
+    const col = CAT_COLOR[hoverItem.category] || '#90a4ae';
+    tip.style.display = 'block';
+    tip.style.left    = (e.clientX + 14) + 'px';
+    tip.style.top     = (e.clientY - 8) + 'px';
+    tip.innerHTML     = `<span style="color:${col}">[${hoverItem.category}]</span><br>${hoverItem.metadata}`;
+  } else {
+    tip.style.display = 'none';
+  }
+});
+sc.addEventListener('mouseleave', () => {
+  hoverItem = null;
+  document.getElementById('tooltip').style.display = 'none';
+});
+
+// ══════════════════════════════════════════════════
+//  LOAD DEMO ITEMS
+// ══════════════════════════════════════════════════
+async function loadItems() {
+  try {
+    const r  = await fetch(API + '/items');
+    allItems = await r.json();
+
+    if (allItems.length >= 2) {
+      const coords = pca2D(allItems.map(v => v.embedding));
+      pcaPoints = allItems.map((item, i) => ({ x: coords[i][0], y: coords[i][1], item }));
+
+      let x0=Infinity, x1=-Infinity, y0=Infinity, y1=-Infinity;
+      for (const p of pcaPoints) {
+        x0=Math.min(x0,p.x); x1=Math.max(x1,p.x);
+        y0=Math.min(y0,p.y); y1=Math.max(y1,p.y);
+      }
+      const px=(x1-x0)*0.2||0.15, py=(y1-y0)*0.2||0.15;
+      bounds = { minX:x0-px, maxX:x1+px, minY:y0-py, maxY:y1+py };
+    }
+
+    document.getElementById('statsLabel').textContent =
+      allItems.length + ' vectors · ' + DIMS + ' dims';
+  } catch(_) {}
+}
+
+// ══════════════════════════════════════════════════
+//  ALGO SELECTOR
+// ══════════════════════════════════════════════════
+function setAlgo(el) {
+  document.querySelectorAll('.algo-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  selAlgo = el.dataset.algo;
+}
+
+// ══════════════════════════════════════════════════
+//  DEMO SEARCH
+// ══════════════════════════════════════════════════
+async function runSearch() {
+  const text = document.getElementById('qInput').value.trim();
+  if (!text) return;
+
+  const emb    = textToEmbedding(text);
+  const k      = parseInt(document.getElementById('kSlider').value);
+  const metric = document.getElementById('metric').value;
+
+  drawVecChart(emb);
+
+  try {
+    const r = await fetch(`${API}/search?v=${emb.join(',')}&k=${k}&metric=${metric}&algo=${selAlgo}`);
+    const d = await r.json();
+
+    lastResults = d.results || [];
+    hitIds      = new Set(lastResults.map(r => r.id));
+
+    const us = d.latencyUs || 0;
+    if (us < 1000) {
+      document.getElementById('latNum').textContent  = us;
+      document.getElementById('latUnit').textContent = 'μs';
+    } else {
+      document.getElementById('latNum').textContent  = (us/1000).toFixed(2);
+      document.getElementById('latUnit').textContent = 'ms';
+    }
+    document.getElementById('latMeta').textContent =
+      selAlgo.toUpperCase() + ' · ' + metric + ' · k=' + k;
+
+    // Move query star near top-3 centroid
+    if (lastResults.length > 0) {
+      let sx=0, sy=0, sw=0;
+      for (let i = 0; i < Math.min(3, lastResults.length); i++) {
+        const pt = pcaPoints.find(p => p.item.id === lastResults[i].id);
+        if (pt) { const w=1/(i+1); sx+=pt.x*w; sy+=pt.y*w; sw+=w; }
+      }
+      if (sw > 0) queryPt = {
+        x: sx/sw + (Math.random()-0.5)*0.015,
+        y: sy/sw + (Math.random()-0.5)*0.015
+      };
+    }
+
+    renderResults(lastResults);
+  } catch(_) {
+    alert('Cannot reach NeuroRAG — is it running on :8080?');
+  }
+}
+
+document.getElementById('qInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') runSearch();
+});
+
+function renderResults(results) {
+  const el = document.getElementById('resultsList');
+  if (!results || !results.length) {
+    el.innerHTML = '<div class="empty">No results found</div>';
+    return;
+  }
+  el.innerHTML = results.map((r, i) => {
+    const col = CAT_COLOR[r.category] || '#90a4ae';
+    return `<div class="result-card" style="animation-delay:${i*0.05}s"
+        onmouseenter="hoverItem={id:${r.id}}" onmouseleave="hoverItem=null">
+      <div class="result-rank">#${i+1} Nearest Neighbor</div>
+      <div class="result-meta">${r.metadata}</div>
+      <div class="result-footer">
+        <span class="result-cat" style="background:${col}18;color:${col};border:1px solid ${col}44">
+          ${r.category.toUpperCase()}
+        </span>
+        <span class="result-dist">dist: ${r.distance.toFixed(5)}</span>
+        <button class="del-btn" onclick="deleteItem(${r.id})">✕</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  VECTOR CHART
+// ══════════════════════════════════════════════════
+function drawVecChart(emb) {
+  const vc = document.getElementById('vecCanvas');
+  const W  = vc.parentElement.clientWidth;
+  vc.width = W;
+  const vx = vc.getContext('2d');
+  vx.clearRect(0, 0, W, 76);
+  vx.fillStyle = 'var(--bg0)'; vx.fillRect(0, 0, W, 76);
+
+  const bw = (W - 4) / DIMS;
+  for (let i = 0; i < DIMS; i++) {
+    const h   = emb[i] * 55;
+    const x   = 2 + i * bw;
+    const col = DIM_COLOR[i];
+    vx.shadowColor = col; vx.shadowBlur = 6;
+    vx.fillStyle   = col + 'cc';
+    vx.fillRect(x + 1, 60 - h, bw - 2, h);
+  }
+  vx.shadowBlur = 0;
+  vx.font = '8px JetBrains Mono, monospace';
+  vx.textAlign = 'center';
+  [['CS',0],['MATH',4],['FOOD',8],['SPORT',12]].forEach(([lbl, gi], ci) => {
+    const cols = Object.values(CAT_COLOR);
+    vx.fillStyle = cols[ci] + '88';
+    vx.fillText(lbl, 2 + (gi + 1.5) * bw, 73);
+  });
+  vx.textAlign = 'left';
+}
+
+// ══════════════════════════════════════════════════
+//  BENCHMARK
+// ══════════════════════════════════════════════════
+async function runBenchmark() {
+  const text   = document.getElementById('qInput').value.trim() || 'binary tree';
+  const emb    = textToEmbedding(text);
+  const metric = document.getElementById('metric').value;
+
+  try {
+    const r = await fetch(`${API}/benchmark?v=${emb.join(',')}&k=5&metric=${metric}`);
+    const d = await r.json();
+
+    document.getElementById('benchSection').style.display = 'block';
+
+    const mx = Math.max(d.bruteforceUs, d.kdtreeUs, d.hnswUs, 1);
+    const fmt = us => us < 1000 ? us + ' μs' : (us/1000).toFixed(2) + ' ms';
+
+    document.getElementById('benchBars').innerHTML = [
+      { lbl:'Brute Force', us:d.bruteforceUs, col:'#f87171' },
+      { lbl:'KD-Tree',     us:d.kdtreeUs,     col:'#38bdf8' },
+      { lbl:'HNSW',        us:d.hnswUs,       col:'#b388ff' },
+    ].map(({ lbl, us, col }) => {
+      const pct = Math.max((us / mx) * 100, 2);
+      return `<div class="bench-row">
+        <div class="bench-label">
+          <span style="color:${col}">${lbl}</span>
+          <span style="color:var(--muted)">${fmt(us)}</span>
+        </div>
+        <div class="bench-track">
+          <div class="bench-fill" style="width:${pct}%;background:${col}"></div>
+        </div>
+      </div>`;
+    }).join('');
+  } catch(_) {}
+}
+
+// ══════════════════════════════════════════════════
+//  HNSW LAYERS
+// ══════════════════════════════════════════════════
+async function loadHNSW() {
+  try {
+    const r = await fetch(API + '/hnsw-info');
+    const d = await r.json();
+    const maxN = d.nodesPerLayer[0] || 1;
+
+    document.getElementById('layersList').innerHTML =
+      d.nodesPerLayer.map((cnt, lyr) => {
+        const pct = Math.max((cnt / maxN) * 100, 2);
+        const edg = d.edgesPerLayer[lyr] || 0;
+        return `<div class="layer-row">
+          <div class="layer-num">L${lyr}</div>
+          <div class="layer-track">
+            <div class="layer-fill" style="width:${pct}%"></div>
+          </div>
+          <div class="layer-count">${cnt}n · ${edg}e</div>
+        </div>`;
+      }).join('') || '<div class="empty">Empty index</div>';
+  } catch(_) {}
+}
+
+// ══════════════════════════════════════════════════
+//  ADD / DELETE DEMO VECTOR
+// ══════════════════════════════════════════════════
+async function addVector() {
+  const meta = document.getElementById('addMeta').value.trim();
+  const cat  = document.getElementById('addCat').value;
+  if (!meta) return;
+
+  const emb = textToEmbedding(meta + ' ' + cat);
+  try {
+    await fetch(API + '/insert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ metadata: meta, category: cat, embedding: emb })
+    });
+    document.getElementById('addMeta').value = '';
+    await loadItems(); loadHNSW();
+  } catch(_) {}
+}
+
+async function deleteItem(id) {
+  try {
+    await fetch(`${API}/delete/${id}`, { method: 'DELETE' });
+    lastResults = lastResults.filter(r => r.id !== id);
+    hitIds.delete(id);
+    renderResults(lastResults);
+    await loadItems(); loadHNSW();
+  } catch(_) {}
+}
+
+// ══════════════════════════════════════════════════
+//  OLLAMA STATUS
+// ══════════════════════════════════════════════════
+async function checkOllamaStatus() {
+  try {
+    const r = await fetch(API + '/status');
+    const d = await r.json();
+    const pill = document.getElementById('ollamaPill');
+    const box  = document.getElementById('ollamaStatus');
+
+    if (d.ollamaAvailable) {
+      pill.className   = 'pill ok';
+      pill.textContent = 'Ollama ✓';
+      box.className    = 'status-card ok';
+      box.innerHTML    =
+        `<span style="color:var(--green)">● Online</span><br>` +
+        `Embed: <span style="color:var(--violet)">${d.embedModel}</span><br>` +
+        `Generate: <span style="color:var(--violet)">${d.genModel}</span><br>` +
+        `Dims: <span style="color:var(--muted2)">${d.docDims || '(first insert sets this)'}</span><br>` +
+        `Documents: <span style="color:var(--text)">${d.docCount}</span>`;
+    } else {
+      pill.className   = 'pill err';
+      pill.textContent = 'Ollama ✗';
+      box.className    = 'status-card err';
+      box.innerHTML    =
+        `<span style="color:var(--rose)">● Offline</span><br><br>` +
+        `<span style="color:var(--muted2)">To enable RAG:<br>` +
+        `1. Install from ollama.com<br>` +
+        `2. ollama pull nomic-embed-text<br>` +
+        `3. ollama pull llama3.2</span>`;
+    }
+  } catch(_) {}
+}
+
+// ══════════════════════════════════════════════════
+//  INSERT DOCUMENT
+// ══════════════════════════════════════════════════
+async function insertDocument() {
+  const title = document.getElementById('docTitle').value.trim();
+  const text  = document.getElementById('docText').value.trim();
+  const btn   = document.getElementById('insertDocBtn');
+  const status= document.getElementById('insertStatus');
+
+  if (!title || !text) {
+    status.innerHTML = '<span style="color:var(--amber)">⚠ Need a title and text</span>';
+    return;
+  }
+
+  btn.disabled     = true;
+  btn.textContent  = 'Embedding…';
+  status.innerHTML = '<span style="color:var(--muted)">Calling Ollama nomic-embed-text…</span>';
+
+  try {
+    const r = await fetch(API + '/doc/insert', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, text })
+    });
+    const d = await r.json();
+
+    if (d.error) {
+      status.innerHTML = `<span style="color:var(--rose)">✗ ${d.error}</span>`;
+    } else {
+      status.innerHTML = `<span style="color:var(--green)">✓ Inserted ${d.chunks} chunk(s) · ${d.dims}D</span>`;
+      document.getElementById('docTitle').value = '';
+      document.getElementById('docText').value  = '';
+
+      // Mirror as 16D point for visualizer
+      const emb16 = textToEmbedding(title + ' ' + text);
+      fetch(API + '/insert', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ metadata: title, category: 'doc', embedding: emb16 })
+      }).then(() => loadItems().then(loadHNSW));
+
+      loadDocList(); checkOllamaStatus();
+    }
+  } catch(_) {
+    status.innerHTML = '<span style="color:var(--rose)">✗ Server error — is the backend running?</span>';
+  }
+
+  btn.disabled    = false;
+  btn.textContent = '⚡ Embed & Insert';
+}
+
+// ══════════════════════════════════════════════════
+//  DOC LIST
+// ══════════════════════════════════════════════════
+async function loadDocList() {
+  try {
+    const r    = await fetch(API + '/doc/list');
+    const docs = await r.json();
+
+    document.getElementById('docCount').textContent = docs.length;
+
+    if (!docs.length) {
+      document.getElementById('docList').innerHTML =
+        '<div class="empty">No documents yet</div>';
+      return;
+    }
+
+    document.getElementById('docList').innerHTML = docs.map((d, i) => `
+      <div class="doc-card" style="animation-delay:${i*0.04}s">
+        <div class="doc-title">${d.title}</div>
+        <div class="doc-preview">${d.preview}</div>
+        <div class="doc-footer">
+          <span class="doc-words">${d.words} words</span>
+          <button class="del-btn" onclick="deleteDoc(${d.id})">✕</button>
+        </div>
+      </div>`).join('');
+  } catch(_) {}
+}
+
+async function deleteDoc(id) {
+  try {
+    await fetch(`${API}/doc/delete/${id}`, { method: 'DELETE' });
+    loadDocList(); checkOllamaStatus();
+  } catch(_) {}
+}
+
+// ══════════════════════════════════════════════════
+//  RAG — ASK AI
+// ══════════════════════════════════════════════════
+document.getElementById('ragQuestion').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.ctrlKey) askAI();
+});
+
+async function askAI() {
+  const question = document.getElementById('ragQuestion').value.trim();
+  if (!question) return;
+
+  const k   = parseInt(document.getElementById('ragK').value);
+  const btn = document.getElementById('askBtn');
+  btn.disabled    = true;
+  btn.textContent = 'Thinking…';
+
+  const history = document.getElementById('chatHistory');
+  history.innerHTML = '';
+
+  const qDiv = document.createElement('div');
+  qDiv.className   = 'chat-q';
+  qDiv.textContent = question;
+  history.appendChild(qDiv);
+
+  const thinkDiv = document.createElement('div');
+  thinkDiv.className = 'thinking';
+  thinkDiv.innerHTML = '<div class="spinner"></div>Retrieving context &amp; generating answer…';
+  history.appendChild(thinkDiv);
+  history.scrollTop = history.scrollHeight;
+
+  // Background: visualize retrieval
+  fetch(API + '/doc/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, k })
+  }).then(r => r.json()).then(data => {
+    if (data.contexts && data.contexts.length > 0) {
+      hitIds = new Set();
+      let sx=0, sy=0, sw=0;
+      data.contexts.forEach((c, i) => {
+        const pt = pcaPoints.find(p =>
+          p.item.category === 'doc' && c.title.startsWith(p.item.metadata));
+        if (pt) {
+          hitIds.add(pt.item.id);
+          const w=1/(i+1); sx+=pt.x*w; sy+=pt.y*w; sw+=w;
+        }
+      });
+      if (sw > 0) queryPt = {
+        x: sx/sw + (Math.random()-0.5)*0.015,
+        y: sy/sw + (Math.random()-0.5)*0.015
+      };
+    } else {
+      hitIds = new Set();
+      const emb16 = textToEmbedding(question);
+      fetch(`${API}/search?v=${emb16.join(',')}&k=3&metric=cosine&algo=hnsw`)
+        .then(r2 => r2.json())
+        .then(d2 => {
+          if (d2.results && d2.results.length > 0) {
+            let sx=0,sy=0,sw=0;
+            for (let i=0; i<Math.min(3,d2.results.length); i++) {
+              const pt=pcaPoints.find(p=>p.item.id===d2.results[i].id);
+              if(pt){const w=1/(i+1);sx+=pt.x*w;sy+=pt.y*w;sw+=w;}
+            }
+            if(sw>0) queryPt={x:sx/sw+(Math.random()-0.5)*.015,y:sy/sw+(Math.random()-0.5)*.015};
+          }
+        }).catch(()=>{});
+    }
+  }).catch(()=>{});
+
+  try {
+    const r = await fetch(API + '/doc/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, k })
+    });
+    const d = await r.json();
+    thinkDiv.remove();
+
+    const aDiv = document.createElement('div');
+    aDiv.className = 'chat-a';
+
+    if (d.error) {
+      aDiv.innerHTML = `
+        <div class="chat-a-header">
+          <span class="chat-model-tag">ERROR</span>
+        </div>
+        <div class="chat-text" style="color:var(--rose)">${d.error}</div>`;
+    } else {
+      aDiv.innerHTML = `
+        <div class="chat-a-header">
+          <span class="chat-model-tag">🤖 ${d.model || 'LLM'}</span>
+        </div>
+        <div class="chat-text" id="typeTarget"></div>
+        <div class="ctx-area">
+          <div class="ctx-label">Retrieved Context (${d.contexts.length} chunks)</div>
+          ${d.contexts.map((c,i) =>
+            `<span class="ctx-chip" onclick="toggleCtx(${i})">#${i+1} ${c.title} · ${c.distance.toFixed(3)}</span>` +
+            `<div class="ctx-expand" id="ctx-${i}">${c.text}</div>`
+          ).join('')}
+        </div>`;
+
+      history.appendChild(aDiv);
+
+      const target = aDiv.querySelector('#typeTarget');
+      target.classList.add('typing');
+      const full = d.answer; let i = 0;
+      const timer = setInterval(() => {
+        if (i >= full.length) { clearInterval(timer); target.classList.remove('typing'); return; }
+        target.textContent += full.slice(i, i+3);
+        i += 3;
+        history.scrollTop = history.scrollHeight;
+      }, 18);
+    }
+
+    if (d.error) history.appendChild(aDiv);
+  } catch(_) {
+    thinkDiv.remove();
+    const err = document.createElement('div');
+    err.className = 'chat-a';
+    err.innerHTML = `
+      <div class="chat-a-header"><span class="chat-model-tag">ERROR</span></div>
+      <div class="chat-text" style="color:var(--rose)">Server unreachable — is the backend running on :8080?</div>`;
+    history.appendChild(err);
+  }
+
+  document.getElementById('ragQuestion').value = '';
+  btn.disabled    = false;
+  btn.textContent = '🤖 Ask AI';
+  history.scrollTop = history.scrollHeight;
+}
+
+function toggleCtx(i) {
+  const el = document.getElementById('ctx-' + i);
+  el.style.display = el.style.display === 'block' ? 'none' : 'block';
+}
+
+// ══════════════════════════════════════════════════
+//  BOOT
+// ══════════════════════════════════════════════════
+drawScatter();
+loadItems().then(loadHNSW);
+checkOllamaStatus();
+setInterval(loadItems, 30000);
+setInterval(checkOllamaStatus, 15000);
+</script>
+</body>
+</html>
